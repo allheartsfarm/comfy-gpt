@@ -24,7 +24,7 @@ class MockGptManager {
       lowerPrompt.includes("edit") ||
       lowerPrompt.includes("modify") ||
       lowerPrompt.includes("update") ||
-      lowerPrompt.includes("add") ||
+      lowerPrompt.includes("add to") ||
       lowerPrompt.includes("change")
     ) {
       // Extract workflow ID from context or prompt
@@ -234,9 +234,9 @@ class MockGptManager {
     }
     this.lastCreateCount++;
 
-    const name =
-      `${baseName}_${this.lastCreateCount}` ||
-      `workflow_${this.lastCreateCount}`;
+    // Generate a unique name with timestamp to avoid conflicts
+    const timestamp = Date.now().toString().slice(-6); // Last 6 digits of timestamp
+    const name = `${baseName}_${timestamp}_${this.lastCreateCount}` || `workflow_${timestamp}_${this.lastCreateCount}`;
 
     // Ensure the name doesn't have .json extension
     if (name.toLowerCase().endsWith(".json")) {
