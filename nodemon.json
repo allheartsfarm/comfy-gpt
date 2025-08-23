@@ -1,0 +1,16 @@
+{
+  "watch": ["server.js", "services/", "*.js"],
+  "ignore": [
+    "workflows/",
+    "backups/",
+    "node_modules/",
+    "*.json",
+    "*.md",
+    ".env",
+    ".git/"
+  ],
+  "ext": "js,json",
+  "env": {
+    "NODE_ENV": "development"
+  }
+}
