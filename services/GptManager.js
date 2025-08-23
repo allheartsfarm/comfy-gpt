@@ -74,16 +74,15 @@ Context: ${JSON.stringify(context)}`;
       try {
         console.log(`🔄 Attempt ${attempt}/${maxRetries} to analyze prompt...`);
 
-        const response = await this.openai.chat.completions.create({
+        const response = await this.openai.completions.create({
           model: this.model,
-          messages: [
-            { role: "system", content: systemPrompt },
-            { role: "user", content: prompt },
-          ],
-          max_completion_tokens: 1000,
+          prompt: `${systemPrompt}\n\nUser prompt: ${prompt}\n\nResponse:`,
+          max_tokens: 1000,
+          temperature: 0.1,
+          stop: ["\n\n", "```"],
         });
 
-        const content = response.choices[0].message.content;
+        const content = response.choices[0].text;
 
         // Handle empty or null responses
         if (!content || content.trim() === "") {
@@ -190,16 +189,15 @@ Additional parameters: ${JSON.stringify(parameters)}`;
           `🔄 Attempt ${attempt}/${maxRetries} to generate workflow...`
         );
 
-        const response = await this.openai.chat.completions.create({
+        const response = await this.openai.completions.create({
           model: this.model,
-          messages: [
-            { role: "system", content: systemPrompt },
-            { role: "user", content: prompt },
-          ],
-          max_completion_tokens: 2000,
+          prompt: `${systemPrompt}\n\nUser requirements: ${prompt}\n\nResponse:`,
+          max_tokens: 2000,
+          temperature: 0.1,
+          stop: ["\n\n", "```"],
         });
 
-        const content = response.choices[0].message.content;
+        const content = response.choices[0].text;
 
         // Handle empty or null responses
         if (!content || content.trim() === "") {
@@ -260,16 +258,15 @@ Modification request: ${modificationPrompt}
 Return the modified workflow as valid JSON. Maintain the workflow structure and only make the requested changes.`;
 
     try {
-      const response = await this.openai.chat.completions.create({
+      const response = await this.openai.completions.create({
         model: this.model,
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: modificationPrompt },
-        ],
-        max_completion_tokens: 2000,
+        prompt: `${systemPrompt}\n\nModification request: ${modificationPrompt}\n\nResponse:`,
+        max_tokens: 2000,
+        temperature: 0.1,
+        stop: ["\n\n", "```"],
       });
 
-      const content = response.choices[0].message.content;
+      const content = response.choices[0].text;
 
       try {
         return JSON.parse(content);

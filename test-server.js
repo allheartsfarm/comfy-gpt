@@ -1,48 +1,154 @@
-const axios = require("axios");
+const express = require("express");
+const cors = require("cors");
+const helmet = require("helmet");
+const morgan = require("morgan");
+const rateLimit = require("express-rate-limit");
+const { body, validationResult } = require("express-validator");
+require("dotenv").config();
 
-const BASE_URL = "http://localhost:3000";
+const GptManager = require("./services/GptManager");
+const WorkflowManager = require("./services/WorkflowManager");
+const ActionRouter = require("./services/ActionRouter");
 
-async function testServer() {
-  console.log("🧪 Testing ComfyGPT Server...\n");
+const app = express();
+const PORT = process.env.PORT || 3000;
 
-  try {
-    // Test 1: Health Check
-    console.log("1. Testing health endpoint...");
-    const healthResponse = await axios.get(`${BASE_URL}/health`);
-    console.log("✅ Health check passed:", healthResponse.data);
-    console.log("");
+// Initialize services with real GptManager
+const gptManager = new GptManager();
+const workflowManager = new WorkflowManager();
+const actionRouter = new ActionRouter(gptManager, workflowManager);
 
-    // Test 2: List Workflows (should be empty initially)
-    console.log("2. Testing workflows list...");
-    const workflowsResponse = await axios.get(`${BASE_URL}/workflows`);
-    console.log("✅ Workflows list:", workflowsResponse.data);
-    console.log("");
+// Security middleware
+app.use(helmet());
+app.use(cors());
 
-    // Test 3: GPT endpoint with LIST action
-    console.log("3. Testing GPT endpoint with LIST action...");
-    const gptListResponse = await axios.post(`${BASE_URL}/gpt`, {
-      prompt: "Show me all available workflows",
-      actionKeys: ["LIST"],
-    });
-    console.log("✅ GPT LIST response:", gptListResponse.data);
-    console.log("");
+// Rate limiting
+const limiter = rateLimit({
+  windowMs: parseInt(process.env.RATE_LIMIT_WINDOW_MS) || 15 * 60 * 1000, // 15 minutes
+  max: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS) || 100, // limit each IP to 100 requests per windowMs
+  message: "Too many requests from this IP, please try again later.",
+});
+app.use(limiter);
 
-    console.log("🎉 All basic tests passed!");
-    console.log("\n📝 Next steps:");
-    console.log("1. Set your OPENAI_API_KEY in .env file");
-    console.log("2. Test workflow creation with: npm run dev");
-    console.log("3. Use the examples in examples/test-requests.js");
-  } catch (error) {
-    if (error.code === "ECONNREFUSED") {
-      console.log("❌ Server is not running. Start it with: npm run dev");
-    } else {
-      console.log("❌ Test failed:", error.message);
-      if (error.response) {
-        console.log("Response data:", error.response.data);
+// Logging
+app.use(morgan("combined"));
+
+// Body parsing
+app.use(express.json({ limit: "10mb" }));
+app.use(express.urlencoded({ extended: true, limit: "10mb" }));
+
+// Health check endpoint
+app.get("/health", (req, res) => {
+  res.json({
+    status: "healthy",
+    timestamp: new Date().toISOString(),
+    services: {
+      gpt: gptManager.isReady(),
+      workflow: workflowManager.isReady(),
+    },
+  });
+});
+
+// Main GPT endpoint
+app.post(
+  "/gpt",
+  [
+    body("prompt").isString().notEmpty().withMessage("Prompt is required"),
+    body("context")
+      .optional()
+      .isObject()
+      .withMessage("Context must be an object"),
+    body("actionKeys")
+      .optional()
+      .isArray()
+      .withMessage("Action keys must be an array"),
+  ],
+  async (req, res) => {
+    try {
+      // Validate input
+      const errors = validationResult(req);
+      if (!errors.isEmpty()) {
+        return res.status(400).json({
+          error: "Validation failed",
+          details: errors.array(),
+        });
       }
+
+      const { prompt, context = {}, actionKeys = [] } = req.body;
+
+      console.log(`Processing GPT request: ${prompt.substring(0, 100)}...`);
+
+      // Process the request through the action router
+      const result = await actionRouter.processRequest(
+        prompt,
+        context,
+        actionKeys
+      );
+
+      res.json({
+        success: true,
+        result,
+        timestamp: new Date().toISOString(),
+      });
+    } catch (error) {
+      console.error("Error processing GPT request:", error);
+      res.status(500).json({
+        error: "Internal server error",
+        message: error.message,
+        timestamp: new Date().toISOString(),
+      });
     }
   }
-}
+);
 
-// Run the test
-testServer();
+// Workflow management endpoints
+app.get("/workflows", async (req, res) => {
+  try {
+    const workflows = await workflowManager.listWorkflows();
+    res.json({ workflows });
+  } catch (error) {
+    console.error("Error listing workflows:", error);
+    res.status(500).json({ error: "Failed to list workflows" });
+  }
+});
+
+app.get("/workflows/:id", async (req, res) => {
+  try {
+    const workflow = await workflowManager.getWorkflow(req.params.id);
+    if (!workflow) {
+      return res.status(404).json({ error: "Workflow not found" });
+    }
+    res.json({ workflow });
+  } catch (error) {
+    console.error("Error getting workflow:", error);
+    res.status(500).json({ error: "Failed to get workflow" });
+  }
+});
+
+// Error handling middleware
+app.use((error, req, res, next) => {
+  console.error("Unhandled error:", error);
+  res.status(500).json({
+    error: "Internal server error",
+    message:
+      process.env.NODE_ENV === "development"
+        ? error.message
+        : "Something went wrong",
+  });
+});
+
+// 404 handler
+app.use((req, res) => {
+  res.status(404).json({ error: "Endpoint not found" });
+});
+
+// Start server
+app.listen(PORT, () => {
+  console.log(`🚀 ComfyGPT Test Server running on port ${PORT}`);
+  console.log(`📝 GPT endpoint: http://localhost:${PORT}/gpt`);
+  console.log(`🔧 Health check: http://localhost:${PORT}/health`);
+  console.log(`📁 Workflows: http://localhost:${PORT}/workflows`);
+  console.log(`🧪 Using MockGptManager for testing`);
+});
+
+module.exports = app;

@@ -12,7 +12,7 @@ A complete Express.js server with GPT integration for managing ComfyUI workflow 
 
 ### 1. **GPT Integration** ✅
 
-- **Model**: GPT-4 (switched from GPT-5 for reliability)
+- **Model**: GPT-5
 - **Retry Logic**: 3 attempts with 2-second delays
 - **Error Handling**: Graceful fallbacks for empty responses
 - **JSON Response Format**: Ensures valid JSON output
