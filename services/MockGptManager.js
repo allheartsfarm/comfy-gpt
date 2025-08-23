@@ -23,7 +23,9 @@ class MockGptManager {
     if (
       lowerPrompt.includes("edit") ||
       lowerPrompt.includes("modify") ||
-      lowerPrompt.includes("update")
+      lowerPrompt.includes("update") ||
+      lowerPrompt.includes("add") ||
+      lowerPrompt.includes("change")
     ) {
       // Extract workflow ID from context or prompt
       let workflowId = context.workflowId;
@@ -36,7 +38,11 @@ class MockGptManager {
           // Try to extract from the end of the prompt
           const words = lowerPrompt.split(/\s+/);
           const lastWord = words[words.length - 1];
-          if (lastWord && lastWord.length > 0 && !lastWord.includes("workflow")) {
+          if (
+            lastWord &&
+            lastWord.length > 0 &&
+            !lastWord.includes("workflow")
+          ) {
             workflowId = lastWord;
           }
         }
@@ -62,7 +68,11 @@ class MockGptManager {
           // Try to extract from the end of the prompt
           const words = lowerPrompt.split(/\s+/);
           const lastWord = words[words.length - 1];
-          if (lastWord && lastWord.length > 0 && !lastWord.includes("workflow")) {
+          if (
+            lastWord &&
+            lastWord.length > 0 &&
+            !lastWord.includes("workflow")
+          ) {
             workflowId = lastWord;
           }
         }
