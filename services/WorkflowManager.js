@@ -105,12 +105,18 @@ class WorkflowManager {
 
       // Generate unique ID if name is not provided
       const workflowId = name || `workflow_${uuidv4().substring(0, 8)}`;
-      const fileName = `${workflowId}.json`;
-      const filePath = path.join(this.workflowsDir, fileName);
+      
+      // Try to create with original name, then append _2, _3, etc. if it exists
+      let finalWorkflowId = workflowId;
+      let fileName = `${finalWorkflowId}.json`;
+      let filePath = path.join(this.workflowsDir, fileName);
+      let counter = 1;
 
-      // Check if file already exists
-      if (await fs.pathExists(filePath)) {
-        throw new Error(`Workflow with name '${workflowId}' already exists`);
+      while (await fs.pathExists(filePath)) {
+        counter++;
+        finalWorkflowId = `${workflowId}_${counter}`;
+        fileName = `${finalWorkflowId}.json`;
+        filePath = path.join(this.workflowsDir, fileName);
       }
 
       // Save workflow
@@ -119,7 +125,7 @@ class WorkflowManager {
       console.log(`✅ Created workflow: ${fileName}`);
 
       return {
-        id: workflowId,
+        id: finalWorkflowId,
         name: fileName,
         path: filePath,
         content,

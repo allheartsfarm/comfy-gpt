@@ -236,7 +236,9 @@ class MockGptManager {
 
     // Generate a unique name with timestamp to avoid conflicts
     const timestamp = Date.now().toString().slice(-6); // Last 6 digits of timestamp
-    const name = `${baseName}_${timestamp}_${this.lastCreateCount}` || `workflow_${timestamp}_${this.lastCreateCount}`;
+    const name =
+      `${baseName}_${timestamp}_${this.lastCreateCount}` ||
+      `workflow_${timestamp}_${this.lastCreateCount}`;
 
     // Ensure the name doesn't have .json extension
     if (name.toLowerCase().endsWith(".json")) {

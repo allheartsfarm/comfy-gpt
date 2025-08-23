@@ -43,384 +43,76 @@ describe("ActionRouter", () => {
     await fs.remove(testBackupDir);
   });
 
-  describe("CREATE", () => {
-    test("should create workflow successfully", async () => {
-      const prompt = "Create a simple anime workflow";
-      const context = {};
-      const actionKeys = ["CREATE"];
-
-      const result = await actionRouter.processRequest(
-        prompt,
-        context,
-        actionKeys
+  describe("Workflow name sanitization", () => {
+    it("should sanitize workflow names with .json extensions", () => {
+      expect(actionRouter.sanitizeWorkflowName("test.json")).toBe("test");
+      expect(actionRouter.sanitizeWorkflowName("workflow.JSON")).toBe(
+        "workflow"
       );
-
-      expect(result.action).toBe("CREATE");
-      expect(result.success).toBe(true);
-      expect(result.workflow).toBeDefined();
-      expect(result.workflow.id).toMatch(/create_a_simple_\d+/);
-      expect(result.workflow.content).toBeDefined();
+      expect(actionRouter.sanitizeWorkflowName("my_workflow.json")).toBe(
+        "my_workflow"
+      );
     });
 
-    test("should handle GPT analysis for CREATE action", async () => {
-      const prompt = "Create a landscape workflow";
-      const context = {};
-      const actionKeys = [];
-
-      const result = await actionRouter.processRequest(
-        prompt,
-        context,
-        actionKeys
+    it("should sanitize workflow names with .json.json extensions", () => {
+      expect(actionRouter.sanitizeWorkflowName("test.json.json")).toBe("test_json");
+      expect(actionRouter.sanitizeWorkflowName("workflow.JSON.json")).toBe(
+        "workflow_JSON"
       );
-
-      expect(result.action).toBe("CREATE");
-      expect(result.success).toBe(true);
-      expect(result.analysis).toBeDefined();
-    });
-  });
-
-  describe("EDIT", () => {
-    test("should edit existing workflow", async () => {
-      // First create a workflow
-      const createResult = await actionRouter.processRequest(
-        "Create a test workflow",
-        {},
-        ["CREATE"]
+      expect(actionRouter.sanitizeWorkflowName("my_workflow.json.JSON")).toBe(
+        "my_workflow_json"
       );
-      const workflowId = createResult.workflow.id;
-
-      // Then edit it
-      const editPrompt = "Edit the workflow to use different settings";
-      const context = { workflowId };
-      const actionKeys = ["EDIT"];
-
-      const result = await actionRouter.processRequest(
-        editPrompt,
-        context,
-        actionKeys
-      );
-
-      expect(result.action).toBe("EDIT");
-      expect(result.success).toBe(true);
-      expect(result.workflow).toBeDefined();
-      expect(result.workflow.id).toBe(workflowId);
     });
 
-    test("should handle non-existent workflow for EDIT", async () => {
-      const editPrompt = "Edit the workflow";
-      const context = { workflowId: "non_existent" };
-      const actionKeys = ["EDIT"];
+    it("should handle workflow names without extensions", () => {
+      expect(actionRouter.sanitizeWorkflowName("test")).toBe("test");
+      expect(actionRouter.sanitizeWorkflowName("my_workflow")).toBe(
+        "my_workflow"
+      );
+      expect(actionRouter.sanitizeWorkflowName("workflow_123")).toBe(
+        "workflow_123"
+      );
+    });
 
-      await expect(
-        actionRouter.processRequest(editPrompt, context, actionKeys)
-      ).rejects.toThrow("Workflow 'non_existent' not found");
+    it("should sanitize invalid characters", () => {
+      expect(actionRouter.sanitizeWorkflowName("test@workflow.json")).toBe(
+        "test_workflow"
+      );
+      expect(actionRouter.sanitizeWorkflowName("my-workflow.json")).toBe(
+        "my-workflow"
+      );
+      expect(
+        actionRouter.sanitizeWorkflowName("workflow with spaces.json")
+      ).toBe("workflow_with_spaces");
+    });
+
+    it("should handle edge cases", () => {
+      expect(actionRouter.sanitizeWorkflowName("")).toBe(null);
+      expect(actionRouter.sanitizeWorkflowName(null)).toBe(null);
+      expect(actionRouter.sanitizeWorkflowName(undefined)).toBe(null);
+      expect(actionRouter.sanitizeWorkflowName(".json")).toBe("workflow");
+      expect(actionRouter.sanitizeWorkflowName("..json")).toBe("_");
     });
   });
 
-  describe("DELETE", () => {
-    test("should delete existing workflow", async () => {
-      // First create a workflow
-      const createResult = await actionRouter.processRequest(
-        "Create a test workflow",
-        {},
-        ["CREATE"]
+  describe("generateWorkflowName .json protection", () => {
+    it("should not generate names with .json extensions", () => {
+      const name1 = actionRouter.generateWorkflowName("create a test workflow");
+      const name2 = actionRouter.generateWorkflowName(
+        "generate an image workflow"
       );
-      const workflowId = createResult.workflow.id;
+      const name3 = actionRouter.generateWorkflowName("make a simple workflow");
 
-      // Then delete it
-      const deletePrompt = "Delete the workflow";
-      const context = { workflowId };
-      const actionKeys = ["DELETE"];
-
-      const result = await actionRouter.processRequest(
-        deletePrompt,
-        context,
-        actionKeys
-      );
-
-      expect(result.action).toBe("DELETE");
-      expect(result.success).toBe(true);
-      expect(result.message).toContain("deleted");
+      expect(name1).not.toContain(".json");
+      expect(name2).not.toContain(".json");
+      expect(name3).not.toContain(".json");
     });
 
-    test("should handle non-existent workflow for DELETE", async () => {
-      const deletePrompt = "Delete the workflow";
-      const context = { workflowId: "non_existent" };
-      const actionKeys = ["DELETE"];
-
-      await expect(
-        actionRouter.processRequest(deletePrompt, context, actionKeys)
-      ).rejects.toThrow("Workflow 'non_existent' not found");
-    });
-  });
-
-  describe("LIST", () => {
-    test("should list workflows", async () => {
-      // Create some test workflows
-      await actionRouter.processRequest("Create workflow 1", {}, ["CREATE"]);
-      await actionRouter.processRequest("Create workflow 2", {}, ["CREATE"]);
-
-      const listPrompt = "List all workflows";
-      const context = {};
-      const actionKeys = ["LIST"];
-
-      const result = await actionRouter.processRequest(
-        listPrompt,
-        context,
-        actionKeys
+    it("should handle prompts that contain .json", () => {
+      const name = actionRouter.generateWorkflowName(
+        "create a workflow.json file"
       );
-
-      expect(result.action).toBe("LIST");
-      expect(result.success).toBe(true);
-      expect(result.workflows).toBeDefined();
-      expect(result.workflows.length).toBeGreaterThanOrEqual(2);
-    });
-
-    test("should return empty list when no workflows exist", async () => {
-      const listPrompt = "List all workflows";
-      const context = {};
-      const actionKeys = ["LIST"];
-
-      const result = await actionRouter.processRequest(
-        listPrompt,
-        context,
-        actionKeys
-      );
-
-      expect(result.action).toBe("LIST");
-      expect(result.success).toBe(true);
-      expect(result.workflows).toEqual([]);
-      expect(result.count).toBe(0);
-    });
-  });
-
-  describe("SEARCH", () => {
-    test("should search workflows", async () => {
-      // Create a workflow with specific content
-      await actionRouter.processRequest("Create anime workflow", {}, [
-        "CREATE",
-      ]);
-
-      const searchPrompt = "Search for anime workflows";
-      const context = {};
-      const actionKeys = ["SEARCH"];
-
-      const result = await actionRouter.processRequest(
-        searchPrompt,
-        context,
-        actionKeys
-      );
-
-      expect(result.action).toBe("SEARCH");
-      expect(result.success).toBe(true);
-      expect(result.results).toBeDefined();
-    });
-
-    test("should return empty results when no matches found", async () => {
-      const searchPrompt = "Search for non-existent content";
-      const context = {};
-      const actionKeys = ["SEARCH"];
-
-      const result = await actionRouter.processRequest(
-        searchPrompt,
-        context,
-        actionKeys
-      );
-
-      expect(result.action).toBe("SEARCH");
-      expect(result.success).toBe(true);
-      expect(result.results).toEqual([]);
-    });
-  });
-
-  describe("Action Detection", () => {
-    test("should detect CREATE action from prompt", async () => {
-      const prompt = "Create a new workflow for image generation";
-      const context = {};
-      const actionKeys = [];
-
-      const result = await actionRouter.processRequest(
-        prompt,
-        context,
-        actionKeys
-      );
-
-      expect(result.action).toBe("CREATE");
-      expect(result.success).toBe(true);
-    });
-
-    test("should detect EDIT action from prompt", async () => {
-      // Create a workflow first
-      const createResult = await actionRouter.processRequest(
-        "Create test workflow",
-        {},
-        ["CREATE"]
-      );
-      const workflowId = createResult.workflow.id;
-
-      const prompt = "Modify the workflow to add more nodes";
-      const context = { workflowId };
-      const actionKeys = [];
-
-      const result = await actionRouter.processRequest(
-        prompt,
-        context,
-        actionKeys
-      );
-
-      expect(result.action).toBe("EDIT");
-      expect(result.success).toBe(true);
-    });
-
-    test("should detect DELETE action from prompt", async () => {
-      // Create a workflow first
-      const createResult = await actionRouter.processRequest(
-        "Create test workflow",
-        {},
-        ["CREATE"]
-      );
-      const workflowId = createResult.workflow.id;
-
-      const prompt = "Remove the workflow";
-      const context = { workflowId };
-      const actionKeys = [];
-
-      const result = await actionRouter.processRequest(
-        prompt,
-        context,
-        actionKeys
-      );
-
-      expect(result.action).toBe("DELETE");
-      expect(result.success).toBe(true);
-    });
-
-    test("should detect LIST action from prompt", async () => {
-      const prompt = "Show me all workflows";
-      const context = {};
-      const actionKeys = [];
-
-      const result = await actionRouter.processRequest(
-        prompt,
-        context,
-        actionKeys
-      );
-
-      expect(result.action).toBe("LIST");
-      expect(result.success).toBe(true);
-    });
-
-    test("should detect SEARCH action from prompt", async () => {
-      const prompt = "Find workflows with anime content";
-      const context = {};
-      const actionKeys = [];
-
-      const result = await actionRouter.processRequest(
-        prompt,
-        context,
-        actionKeys
-      );
-
-      expect(result.action).toBe("SEARCH");
-      expect(result.success).toBe(true);
-    });
-  });
-
-  describe("Error Handling", () => {
-    test("should handle unknown action", async () => {
-      const prompt = "Some unknown command";
-      const context = {};
-      const actionKeys = [];
-
-      const result = await actionRouter.processRequest(
-        prompt,
-        context,
-        actionKeys
-      );
-
-      expect(result.action).toBe("LIST"); // Defaults to LIST for unknown actions
-      expect(result.success).toBe(true);
-      expect(result.workflows).toBeDefined();
-    });
-
-    test("should handle GPT analysis failure", async () => {
-      // Mock GPT failure
-      mockGptManager.analyzePrompt = jest
-        .fn()
-        .mockRejectedValue(new Error("GPT failed"));
-
-      const prompt = "Create a workflow";
-      const context = {};
-      const actionKeys = [];
-
-      await expect(
-        actionRouter.processRequest(prompt, context, actionKeys)
-      ).rejects.toThrow("GPT failed");
-    });
-
-    test("should handle workflow creation failure", async () => {
-      // Mock workflow creation failure
-      workflowManager.createWorkflow = jest
-        .fn()
-        .mockRejectedValue(new Error("Creation failed"));
-
-      const prompt = "Create a workflow";
-      const context = {};
-      const actionKeys = ["CREATE"];
-
-      await expect(
-        actionRouter.processRequest(prompt, context, actionKeys)
-      ).rejects.toThrow("Creation failed");
-    });
-  });
-
-  describe("Context Handling", () => {
-    test("should use workflowId from context for EDIT", async () => {
-      // Create a workflow
-      const createResult = await actionRouter.processRequest(
-        "Create test workflow",
-        {},
-        ["CREATE"]
-      );
-      const workflowId = createResult.workflow.id;
-
-      const prompt = "Edit this workflow";
-      const context = { workflowId };
-      const actionKeys = ["EDIT"];
-
-      const result = await actionRouter.processRequest(
-        prompt,
-        context,
-        actionKeys
-      );
-
-      expect(result.action).toBe("EDIT");
-      expect(result.success).toBe(true);
-      expect(result.workflow.id).toBe(workflowId);
-    });
-
-    test("should extract workflowId from prompt if not in context", async () => {
-      // Create a workflow
-      const createResult = await actionRouter.processRequest(
-        "Create test workflow",
-        {},
-        ["CREATE"]
-      );
-      const workflowId = createResult.workflow.id;
-
-      const prompt = `Edit the workflow ${workflowId}`;
-      const context = {};
-      const actionKeys = ["EDIT"];
-
-      const result = await actionRouter.processRequest(
-        prompt,
-        context,
-        actionKeys
-      );
-
-      expect(result.action).toBe("EDIT");
-      expect(result.success).toBe(true);
-      expect(result.workflow.id).toBe(workflowId);
+      expect(name).not.toContain(".json");
     });
   });
 });

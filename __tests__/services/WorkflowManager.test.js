@@ -61,17 +61,49 @@ describe("WorkflowManager", () => {
       expect(await fs.pathExists(filePath)).toBe(true);
     });
 
-    test("should throw error when creating workflow with existing name", async () => {
+    test("should create workflow with _2 suffix when name already exists", async () => {
       const workflowName = "duplicate_workflow";
-      const workflowContent = { 1: { class_type: "TestNode" } };
+      const workflowContent = { "1": { class_type: "TestNode" } };
 
       // Create first workflow
-      await workflowManager.createWorkflow(workflowName, workflowContent);
+      const result1 = await workflowManager.createWorkflow(workflowName, workflowContent);
+      expect(result1.id).toBe(workflowName);
+      expect(result1.name).toBe(`${workflowName}.json`);
 
-      // Try to create duplicate
-      await expect(
-        workflowManager.createWorkflow(workflowName, workflowContent)
-      ).rejects.toThrow(`Workflow with name '${workflowName}' already exists`);
+      // Try to create duplicate - should create with _2 suffix
+      const result2 = await workflowManager.createWorkflow(workflowName, workflowContent);
+      expect(result2.id).toBe(`${workflowName}_2`);
+      expect(result2.name).toBe(`${workflowName}_2.json`);
+
+      // Try to create another duplicate - should create with _3 suffix
+      const result3 = await workflowManager.createWorkflow(workflowName, workflowContent);
+      expect(result3.id).toBe(`${workflowName}_3`);
+      expect(result3.name).toBe(`${workflowName}_3.json`);
+    });
+
+    test("should handle .json.json names correctly with _2, _3 suffixes", async () => {
+      const workflowName = "test_workflow.json"; // Name with .json extension
+      const workflowContent = { "1": { class_type: "TestNode" } };
+
+      // Create first workflow - WorkflowManager uses name as-is
+      const result1 = await workflowManager.createWorkflow(workflowName, workflowContent);
+      expect(result1.id).toBe("test_workflow.json");
+      expect(result1.name).toBe("test_workflow.json.json");
+
+      // Try to create duplicate - should create with _2 suffix
+      const result2 = await workflowManager.createWorkflow(workflowName, workflowContent);
+      expect(result2.id).toBe("test_workflow.json_2");
+      expect(result2.name).toBe("test_workflow.json_2.json");
+
+      // Try to create another duplicate - should create with _3 suffix
+      const result3 = await workflowManager.createWorkflow(workflowName, workflowContent);
+      expect(result3.id).toBe("test_workflow.json_3");
+      expect(result3.name).toBe("test_workflow.json_3.json");
+
+      // Verify no .json.json.json files were created (the loop prevents this)
+      const files = await fs.readdir(testWorkflowsDir);
+      const jsonJsonJsonFiles = files.filter(f => f.includes('.json.json.json'));
+      expect(jsonJsonJsonFiles).toHaveLength(0);
     });
 
     test("should validate workflow content", async () => {
