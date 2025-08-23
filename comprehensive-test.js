@@ -336,7 +336,7 @@ class ComprehensiveTester {
       });
 
       // Check if backup directory exists and contains files
-      const backupDir = './backups';
+      const backupDir = '/workspace/backups';
       if (await fs.pathExists(backupDir)) {
         const backupFiles = await fs.readdir(backupDir);
         if (backupFiles.length === 0) {

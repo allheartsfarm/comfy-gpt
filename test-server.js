@@ -6,6 +6,7 @@ const rateLimit = require("express-rate-limit");
 const { body, validationResult } = require("express-validator");
 require("dotenv").config();
 
+const MockGptManager = require("./services/MockGptManager");
 const GptManager = require("./services/GptManager");
 const WorkflowManager = require("./services/WorkflowManager");
 const ActionRouter = require("./services/ActionRouter");
@@ -148,7 +149,7 @@ app.listen(PORT, () => {
   console.log(`📝 GPT endpoint: http://localhost:${PORT}/gpt`);
   console.log(`🔧 Health check: http://localhost:${PORT}/health`);
   console.log(`📁 Workflows: http://localhost:${PORT}/workflows`);
-  console.log(`🧪 Using MockGptManager for testing`);
+  console.log(`🧪 Using real GptManager`);
 });
 
 module.exports = app;

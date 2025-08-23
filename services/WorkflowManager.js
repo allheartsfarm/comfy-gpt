@@ -1,13 +1,12 @@
 const fs = require("fs-extra");
 const path = require("path");
 const { v4: uuidv4 } = require("uuid");
-const ModelDownloader = require("./ModelDownloader");
 
 class WorkflowManager {
   constructor() {
-    this.workflowsDir = process.env.COMFYUI_WORKFLOWS_DIR || "./workflows";
-    this.backupDir = process.env.COMFYUI_BACKUP_DIR || "./backups";
-    this.modelDownloader = new ModelDownloader();
+    this.workflowsDir =
+      process.env.COMFYUI_WORKFLOWS_DIR || "/workspace/workflows";
+    this.backupDir = process.env.COMFYUI_BACKUP_DIR || "/workspace/backups";
     this.isInitialized = false;
     this.initialize();
   }

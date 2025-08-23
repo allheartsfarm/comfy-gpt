@@ -1,7 +1,13 @@
 class MockGptManager {
   constructor() {
     this.isInitialized = true;
+    this.lastCreateCount = 0;
     console.log("✅ Mock GPT Manager initialized");
+  }
+
+  // Reset state for testing
+  reset() {
+    this.lastCreateCount = 0;
   }
 
   isReady() {
@@ -13,6 +19,62 @@ class MockGptManager {
 
     // Simple rule-based analysis
     const lowerPrompt = prompt.toLowerCase();
+
+    if (
+      lowerPrompt.includes("edit") ||
+      lowerPrompt.includes("modify") ||
+      lowerPrompt.includes("update")
+    ) {
+      // Extract workflow ID from context or prompt
+      let workflowId = context.workflowId;
+      if (!workflowId && lowerPrompt.includes("workflow")) {
+        // Try to extract workflow ID from prompt like "Edit the workflow test_123"
+        const match = lowerPrompt.match(/workflow\s+(\w+)/);
+        if (match) {
+          workflowId = match[1];
+        } else {
+          // Try to extract from the end of the prompt
+          const words = lowerPrompt.split(/\s+/);
+          const lastWord = words[words.length - 1];
+          if (lastWord && lastWord.length > 0 && !lastWord.includes("workflow")) {
+            workflowId = lastWord;
+          }
+        }
+      }
+      return {
+        action: "EDIT",
+        workflowName: workflowId || "workflow",
+        description: "Edit workflow request",
+        parameters: { workflowId: workflowId || "workflow" },
+        confidence: 0.9,
+      };
+    }
+
+    if (lowerPrompt.includes("delete") || lowerPrompt.includes("remove")) {
+      // Extract workflow ID from context or prompt
+      let workflowId = context.workflowId;
+      if (!workflowId && lowerPrompt.includes("workflow")) {
+        // Try to extract workflow ID from prompt like "Delete the workflow test_123"
+        const match = lowerPrompt.match(/workflow\s+(\w+)/);
+        if (match) {
+          workflowId = match[1];
+        } else {
+          // Try to extract from the end of the prompt
+          const words = lowerPrompt.split(/\s+/);
+          const lastWord = words[words.length - 1];
+          if (lastWord && lastWord.length > 0 && !lastWord.includes("workflow")) {
+            workflowId = lastWord;
+          }
+        }
+      }
+      return {
+        action: "DELETE",
+        workflowName: workflowId || "workflow",
+        description: "Delete workflow request",
+        parameters: { workflowId: workflowId || "workflow" },
+        confidence: 0.9,
+      };
+    }
 
     if (
       lowerPrompt.includes("create") ||
@@ -48,44 +110,6 @@ class MockGptManager {
         workflowName: null,
         description: "Search workflows request",
         parameters: { query: prompt },
-        confidence: 0.9,
-      };
-    }
-
-    if (
-      lowerPrompt.includes("edit") ||
-      lowerPrompt.includes("modify") ||
-      lowerPrompt.includes("update")
-    ) {
-      // Extract workflow ID from context or prompt
-      let workflowId = context.workflowId;
-      if (!workflowId && lowerPrompt.includes("workflow")) {
-        // Try to extract workflow ID from prompt like "Edit the workflow test_123"
-        const match = lowerPrompt.match(/workflow\s+(\w+)/);
-        workflowId = match ? match[1] : "workflow";
-      }
-      return {
-        action: "EDIT",
-        workflowName: workflowId,
-        description: "Edit workflow request",
-        parameters: context,
-        confidence: 0.9,
-      };
-    }
-
-    if (lowerPrompt.includes("delete") || lowerPrompt.includes("remove")) {
-      // Extract workflow ID from context or prompt
-      let workflowId = context.workflowId;
-      if (!workflowId && lowerPrompt.includes("workflow")) {
-        // Try to extract workflow ID from prompt like "Delete the workflow test_123"
-        const match = lowerPrompt.match(/workflow\s+(\w+)/);
-        workflowId = match ? match[1] : "workflow";
-      }
-      return {
-        action: "DELETE",
-        workflowName: workflowId,
-        description: "Delete workflow request",
-        parameters: context,
         confidence: 0.9,
       };
     }
@@ -190,11 +214,26 @@ class MockGptManager {
   }
 
   generateWorkflowName(prompt) {
-    // Extract a meaningful name from the prompt and add timestamp to avoid conflicts
+    // Extract a meaningful name from the prompt
     const words = prompt.toLowerCase().split(" ").slice(0, 3);
     const baseName = words.join("_").replace(/[^a-z0-9_]/g, "");
-    const timestamp = Date.now().toString().slice(-6); // Last 6 digits of timestamp
-    return `${baseName}_${timestamp}` || `workflow_${timestamp}`;
+
+    // For CREATE actions, add a number to make it unique
+    if (this.lastCreateCount === undefined) {
+      this.lastCreateCount = 0;
+    }
+    this.lastCreateCount++;
+
+    const name =
+      `${baseName}_${this.lastCreateCount}` ||
+      `workflow_${this.lastCreateCount}`;
+
+    // Ensure the name doesn't have .json extension
+    if (name.toLowerCase().endsWith(".json")) {
+      return name.slice(0, -5); // Remove '.json'
+    }
+
+    return name;
   }
 }
 

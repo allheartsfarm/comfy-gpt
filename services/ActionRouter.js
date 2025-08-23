@@ -77,7 +77,8 @@ class ActionRouter {
 
       // Create the workflow file
       const workflowName =
-        analysis.workflowName || this.generateWorkflowName(prompt);
+        this.sanitizeWorkflowName(analysis.workflowName) ||
+        this.generateWorkflowName(prompt);
       const result = await this.workflowManager.createWorkflow(
         workflowName,
         workflowContent
@@ -101,7 +102,8 @@ class ActionRouter {
       console.log(`✏️ Editing workflow...`);
 
       // Determine which workflow to edit
-      const workflowId = analysis.workflowName || context.workflowId;
+      const workflowId =
+        this.sanitizeWorkflowName(analysis.workflowName) || context.workflowId;
       if (!workflowId) {
         throw new Error(
           "No workflow specified for editing. Please provide a workflow name or ID."
@@ -154,7 +156,8 @@ class ActionRouter {
       console.log(`🗑️ Deleting workflow...`);
 
       // Determine which workflow to delete
-      const workflowId = analysis.workflowName || context.workflowId;
+      const workflowId =
+        this.sanitizeWorkflowName(analysis.workflowName) || context.workflowId;
       if (!workflowId) {
         throw new Error(
           "No workflow specified for deletion. Please provide a workflow name or ID."
@@ -236,7 +239,35 @@ class ActionRouter {
     // Extract a meaningful name from the prompt
     const words = prompt.toLowerCase().split(" ").slice(0, 3);
     const name = words.join("_").replace(/[^a-z0-9_]/g, "");
-    return name || "new_workflow";
+    const result = name || "new_workflow";
+
+    // Ensure the name doesn't have .json extension
+    if (result.toLowerCase().endsWith(".json")) {
+      return result.slice(0, -5); // Remove '.json'
+    }
+
+    return result;
+  }
+
+  // Helper method to sanitize workflow names and prevent .json.json files
+  sanitizeWorkflowName(name) {
+    if (!name) return null;
+
+    // Remove .json extension if it exists
+    let sanitizedName = name;
+    if (sanitizedName.toLowerCase().endsWith(".json")) {
+      sanitizedName = sanitizedName.slice(0, -5); // Remove '.json'
+    }
+
+    // Remove any invalid characters
+    sanitizedName = sanitizedName.replace(/[^a-zA-Z0-9_-]/g, "_");
+
+    // Ensure it's not empty
+    if (!sanitizedName || sanitizedName.trim() === "") {
+      return "workflow";
+    }
+
+    return sanitizedName;
   }
 
   // Helper method to get available actions

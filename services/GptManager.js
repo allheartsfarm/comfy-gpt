@@ -74,15 +74,15 @@ Context: ${JSON.stringify(context)}`;
       try {
         console.log(`🔄 Attempt ${attempt}/${maxRetries} to analyze prompt...`);
 
-        const response = await this.openai.completions.create({
+        const response = await this.openai.chat.completions.create({
           model: this.model,
-          prompt: `${systemPrompt}\n\nUser prompt: ${prompt}\n\nResponse:`,
-          max_tokens: 1000,
-          temperature: 0.1,
-          stop: ["\n\n", "```"],
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: prompt },
+          ],
         });
 
-        const content = response.choices[0].text;
+        const content = response.choices[0].message.content;
 
         // Handle empty or null responses
         if (!content || content.trim() === "") {
@@ -189,15 +189,15 @@ Additional parameters: ${JSON.stringify(parameters)}`;
           `🔄 Attempt ${attempt}/${maxRetries} to generate workflow...`
         );
 
-        const response = await this.openai.completions.create({
+        const response = await this.openai.chat.completions.create({
           model: this.model,
-          prompt: `${systemPrompt}\n\nUser requirements: ${prompt}\n\nResponse:`,
-          max_tokens: 2000,
-          temperature: 0.1,
-          stop: ["\n\n", "```"],
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: prompt },
+          ],
         });
 
-        const content = response.choices[0].text;
+        const content = response.choices[0].message.content;
 
         // Handle empty or null responses
         if (!content || content.trim() === "") {
@@ -258,15 +258,15 @@ Modification request: ${modificationPrompt}
 Return the modified workflow as valid JSON. Maintain the workflow structure and only make the requested changes.`;
 
     try {
-      const response = await this.openai.completions.create({
+      const response = await this.openai.chat.completions.create({
         model: this.model,
-        prompt: `${systemPrompt}\n\nModification request: ${modificationPrompt}\n\nResponse:`,
-        max_tokens: 2000,
-        temperature: 0.1,
-        stop: ["\n\n", "```"],
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: modificationPrompt },
+        ],
       });
 
-      const content = response.choices[0].text;
+      const content = response.choices[0].message.content;
 
       try {
         return JSON.parse(content);
